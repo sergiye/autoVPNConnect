@@ -175,7 +175,7 @@ namespace AutoVPNConnect {
         }
         else {
           manuallyDisconnected = false;
-          ConnectToVpn();
+          RecordAttempt(ConnectToVpn());
         }
       });
     }
@@ -331,8 +331,11 @@ namespace AutoVPNConnect {
       }
     }
 
+    private const string BusyResult = "Busy";
+    private const string NoCredentialsResult = "No saved credentials";
+
     private string ConnectToVpn(bool allowDialog = true) {
-      if (IsBusy) return "Busy";
+      if (IsBusy) return BusyResult;
       try {
         IsBusy = true;
         var vpnName = mSettingsManager.VpnConnectionName;
@@ -366,7 +369,7 @@ namespace AutoVPNConnect {
           }
           else {
             if (!allowDialog)
-              return "No saved credentials";
+              return NoCredentialsResult;
             var rasphoneCommand =" -d " + '\u0022' + vpnName + '\u0022';
             procStartInfo = new ProcessStartInfo("rasphone", rasphoneCommand);
           }
@@ -399,7 +402,12 @@ namespace AutoVPNConnect {
         return;
       if (!VpnIsConnected() && mSettingsManager.IsConnectionConfigured) {
         var error = ConnectToVpn(allowDialog);
-        if (error != null && error != "Busy" && !failureNotified) {
+        if (error == NoCredentialsResult) {
+          SuspendRetriesForCredentials();
+          return; //not a failure of the connection
+        }
+        RecordAttempt(error);
+        if (error != null && error != BusyResult && !failureNotified) {
           //said once per outage: network events repeat the attempt
           failureNotified = true;
           OnNotify?.Invoke("Failed to restore the VPN connection. " + error, true);
@@ -407,9 +415,56 @@ namespace AutoVPNConnect {
       }
     }
 
+    #region retries
+
+    private static readonly TimeSpan FirstRetryDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromMinutes(10);
+
+    private readonly object retryLock = new object();
+    private int failedAttempts;
+    private DateTime nextRetryAt = DateTime.MinValue;
+    //without saved credentials every retry fails: wait for a connection or for the settings to be saved
+    private bool retriesNeedCredentials;
+
+    private void SuspendRetriesForCredentials() {
+      lock (retryLock)
+        retriesNeedCredentials = true;
+    }
+
+    //back to a first retry after 30 s, e.g. once the VPN is up again or the settings change
+    public void ResetRetrySchedule() {
+      lock (retryLock) {
+        failedAttempts = 0;
+        nextRetryAt = DateTime.MinValue;
+        retriesNeedCredentials = false;
+      }
+    }
+
+    private void RecordAttempt(string error) {
+      if (error == BusyResult)
+        return; //another attempt is running, its own outcome counts
+      if (error == null) {
+        ResetRetrySchedule();
+        return;
+      }
+      lock (retryLock) {
+        failedAttempts++;
+        var doublings = Math.Min(failedAttempts - 1, 10);
+        var delay = TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, FirstRetryDelay.Ticks << doublings));
+        nextRetryAt = DateTime.Now + delay;
+      }
+    }
+
+    private bool IsRetryDue() {
+      lock (retryLock)
+        return failedAttempts > 0 && !retriesNeedCredentials && DateTime.Now >= nextRetryAt;
+    }
+
+    #endregion
+
     #region state tracking
 
-    private static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(10);
     private readonly Timer watchdog;
     private readonly object stateLock = new object();
     private bool? lastConnected;
@@ -429,6 +484,7 @@ namespace AutoVPNConnect {
         lastConnected = connected;
         if (connected) {
           failureNotified = false;
+          ResetRetrySchedule();
           if (lostAt.HasValue) {
             message = $"VPN connection restored after {Describe(DateTime.Now - lostAt.Value)}.";
             lostAt = null;
@@ -460,6 +516,8 @@ namespace AutoVPNConnect {
 
     private const int HealthCheckTimeoutMs = 3000;
     private const int HealthCheckFailureLimit = 3;
+    private static readonly TimeSpan HealthCheckInterval = TimeSpan.FromSeconds(30);
+    private DateTime nextHealthCheckAt = DateTime.MinValue;
 
     private int watchdogRunning;
     private int healthFailures;
@@ -482,8 +540,12 @@ namespace AutoVPNConnect {
         return;
       try {
         TrackState();
-        if (!IsBusy && mSettingsManager.IsConnectionConfigured && VpnIsConnected())
+        if (IsBusy || !mSettingsManager.IsConnectionConfigured)
+          return;
+        if (VpnIsConnected())
           CheckTunnelHealth();
+        else if (mSettingsManager.Reconnect && !manuallyDisconnected && IsRetryDue())
+          RestoreConnection(false); //never the rasphone dialog from the background
       }
       catch (Exception) {
         //the next tick tries again
@@ -499,11 +561,16 @@ namespace AutoVPNConnect {
         healthResetRequested = false;
         healthHost = host;
         ResetHealthState();
+        nextHealthCheckAt = DateTime.MinValue;
       }
       if (!mSettingsManager.HealthCheckEnabled || string.IsNullOrEmpty(host)) {
         ResetHealthState();
         return;
       }
+
+      if (DateTime.Now < nextHealthCheckAt)
+        return;
+      nextHealthCheckAt = DateTime.Now + HealthCheckInterval;
 
       if (PingHost(host).Success) {
         ResetHealthState();

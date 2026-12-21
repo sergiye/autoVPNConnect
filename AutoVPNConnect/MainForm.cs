@@ -244,6 +244,8 @@ namespace AutoVPNConnect {
         mSettingsManager.VpnConnectionName = vpnConnectionName;
         mSettingsManager.UserName = userName;
         mSettingsManager.Password = password;
+        //the saved credentials may be what the retries were waiting for
+        mConnectionManager.ResetRetrySchedule();
 
         MessageBox.Show("Settings successfully saved.\n" +
         $"{Updater.ApplicationTitle} will automatically connect to: " +
