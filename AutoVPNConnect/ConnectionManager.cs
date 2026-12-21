@@ -30,7 +30,7 @@ namespace AutoVPNConnect {
     private static DateTime lastRasManRestart = DateTime.MinValue;
 
     private IntPtr hRasConn = IntPtr.Zero;
-    private bool isBusy;
+    private int busyFlag;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto, Pack = 4)]
     struct RASCONN {
@@ -132,12 +132,20 @@ namespace AutoVPNConnect {
       OnStatusChanged?.Invoke();
     }
 
-    public bool IsBusy {
-      get => isBusy;
-      private set {
-        isBusy = value;
-        OnStatusChanged?.Invoke();
-      }
+    public bool IsBusy => Volatile.Read(ref busyFlag) != 0;
+
+    //claims the single dial slot: network events, the watchdog and the buttons run on different threads, and two concurrent
+    //dials collide on the same port, which gives a self-inflicted 633 and a machine-wide RasMan restart to "fix" it
+    private bool TryBeginBusy() {
+      if (Interlocked.CompareExchange(ref busyFlag, 1, 0) != 0)
+        return false;
+      OnStatusChanged?.Invoke();
+      return true;
+    }
+
+    private void EndBusy() {
+      Volatile.Write(ref busyFlag, 0);
+      OnStatusChanged?.Invoke();
     }
 
     public static IEnumerable<NetworkInterface> GetActiveVpnConnections(string connectionName = null) {
@@ -299,10 +307,9 @@ namespace AutoVPNConnect {
     }
 
     private string DisconnectFromVpn() {
-      if (IsBusy) {
-        return "Busy";
+      if (!TryBeginBusy()) {
+        return BusyResult;
       }
-      IsBusy = true;
       try {
         if (hRasConn != IntPtr.Zero) {
           uint ret = HangUp(hRasConn);
@@ -330,7 +337,7 @@ namespace AutoVPNConnect {
         return ex.Message;
       }
       finally {
-        IsBusy = false;
+        EndBusy();
       }
     }
 
@@ -338,9 +345,8 @@ namespace AutoVPNConnect {
     private const string NoCredentialsResult = "No saved credentials";
 
     private string ConnectToVpn(bool allowDialog = true) {
-      if (IsBusy) return BusyResult;
+      if (!TryBeginBusy()) return BusyResult;
       try {
-        IsBusy = true;
         var vpnName = mSettingsManager.VpnConnectionName;
         var userName = mSettingsManager.UserName;
         var password = mSettingsManager.Password;
@@ -396,7 +402,7 @@ namespace AutoVPNConnect {
         return ex.Message;
       }
       finally {
-        IsBusy = false;
+        EndBusy();
       }
     }
 
