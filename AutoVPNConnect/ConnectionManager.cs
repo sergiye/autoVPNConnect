@@ -353,8 +353,6 @@ namespace AutoVPNConnect {
             return GetRasError(ret);
         }
         if (hasPassword && !string.IsNullOrEmpty(dialParams.szUserName)) {
-          mSettingsManager.UserName = dialParams.szUserName;
-          mSettingsManager.Password = dialParams.szPassword;
           var ret = DialWithRecovery(ref dialParams);
           return ret == 0 ? null : GetRasError(ret);
         }
