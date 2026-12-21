@@ -32,6 +32,7 @@
       this.txtHealthHost = new System.Windows.Forms.TextBox();
       this.btnHealthTest = new System.Windows.Forms.Button();
       this.lblHealthResult = new System.Windows.Forms.Label();
+      this.lblLastError = new System.Windows.Forms.Label();
       this.cbxReconnect = new System.Windows.Forms.CheckBox();
       this.cbxAutoStart = new System.Windows.Forms.CheckBox();
       this.btnSaveSettings = new System.Windows.Forms.Button();
@@ -128,6 +129,16 @@
       this.lblHealthResult.Size = new System.Drawing.Size(286, 26);
       this.lblHealthResult.TabIndex = 17;
       this.lblHealthResult.Text = "";
+      //
+      // lblLastError
+      //
+      this.lblLastError.AutoEllipsis = true;
+      this.lblLastError.Location = new System.Drawing.Point(11, 301);
+      this.lblLastError.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
+      this.lblLastError.Name = "lblLastError";
+      this.lblLastError.Size = new System.Drawing.Size(286, 30);
+      this.lblLastError.TabIndex = 18;
+      this.lblLastError.Text = "";
       //
       // cbxReconnect
       //
@@ -237,7 +248,8 @@
       // 
       this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
       this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-      this.ClientSize = new System.Drawing.Size(308, 304);
+      this.ClientSize = new System.Drawing.Size(308, 336);
+      this.Controls.Add(this.lblLastError);
       this.Controls.Add(this.lblHealthResult);
       this.Controls.Add(this.btnHealthTest);
       this.Controls.Add(this.txtHealthHost);
@@ -288,6 +300,7 @@
     private System.Windows.Forms.TextBox txtHealthHost;
     private System.Windows.Forms.Button btnHealthTest;
     private System.Windows.Forms.Label lblHealthResult;
+    private System.Windows.Forms.Label lblLastError;
   }
 }
 

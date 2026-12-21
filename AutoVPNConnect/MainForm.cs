@@ -282,6 +282,12 @@ namespace AutoVPNConnect {
       lblConnectionStatus.Text = "Connection status: " + isConnectedText;
       lblConnectionStatus.ForeColor = isConnecting ? Color.Blue: isConnected ? Color.Green : Color.Firebrick;
 
+      //hidden while connecting and once connected, including a connection made outside the app
+      var lastError = isConnected || isConnecting ? null : mConnectionManager?.LastError;
+      lblLastError.Text = lastError ?? string.Empty;
+      lblLastError.ForeColor = Color.Firebrick;
+      statusToolTip.SetToolTip(lblLastError, lastError ?? string.Empty);
+
       Icon = mNotifyIcon.Icon = isConnecting ? yellowIcon : isConnected ? greenIcon : redIcon;
       // TaskbarProgressHelper.SetOverlay(Icon.Handle, this.Handle, "test");
       mNotifyIcon.Text = Updater.ApplicationTitle;

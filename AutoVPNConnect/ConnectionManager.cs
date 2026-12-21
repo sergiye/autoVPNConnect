@@ -175,7 +175,10 @@ namespace AutoVPNConnect {
         }
         else {
           manuallyDisconnected = false;
-          RecordAttempt(ConnectToVpn());
+          var error = ConnectToVpn();
+          RecordAttempt(error);
+          if (error != BusyResult)
+            SetLastError(error);
         }
       });
     }
@@ -402,6 +405,8 @@ namespace AutoVPNConnect {
         return;
       if (!VpnIsConnected() && mSettingsManager.IsConnectionConfigured) {
         var error = ConnectToVpn(allowDialog);
+        if (error != BusyResult)
+          SetLastError(error == NoCredentialsResult ? "No saved credentials: retries are paused until they are saved." : error);
         if (error == NoCredentialsResult) {
           SuspendRetriesForCredentials();
           return; //not a failure of the connection
@@ -413,6 +418,14 @@ namespace AutoVPNConnect {
           OnNotify?.Invoke("Failed to restore the VPN connection. " + error, true);
         }
       }
+    }
+
+    //why the last connection attempt failed; null after a success
+    public string LastError { get; private set; }
+
+    private void SetLastError(string error) {
+      LastError = error;
+      OnStatusChanged?.Invoke();
     }
 
     #region retries
@@ -484,6 +497,7 @@ namespace AutoVPNConnect {
         lastConnected = connected;
         if (connected) {
           failureNotified = false;
+          LastError = null;
           ResetRetrySchedule();
           if (lostAt.HasValue) {
             message = $"VPN connection restored after {Describe(DateTime.Now - lostAt.Value)}.";
