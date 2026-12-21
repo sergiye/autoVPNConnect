@@ -98,6 +98,8 @@ namespace AutoVPNConnect {
 
     public MainForm() {
       InitializeComponent();
+      btnHealthTest.SetBounds(btnHealthTest.Left, txtHealthHost.Top - 1, btnHealthTest.Width, txtHealthHost.Height + 2);
+      btnLog.Size = btnHealthTest.Size;
 
       Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
       greenIcon = Icon;
@@ -383,6 +385,10 @@ namespace AutoVPNConnect {
     }
 
     #endregion
+
+    private void btnLog_Click(object sender, EventArgs e) {
+      OpenConnectionLog();
+    }
 
     private static void OpenConnectionLog() {
       if (!File.Exists(ConnectionLog.FilePath)) {

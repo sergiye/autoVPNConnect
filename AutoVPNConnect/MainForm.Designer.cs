@@ -33,6 +33,7 @@
       this.btnHealthTest = new System.Windows.Forms.Button();
       this.lblHealthResult = new System.Windows.Forms.Label();
       this.lblLastError = new System.Windows.Forms.Label();
+      this.btnLog = new System.Windows.Forms.Button();
       this.cbxReconnect = new System.Windows.Forms.CheckBox();
       this.cbxAutoStart = new System.Windows.Forms.CheckBox();
       this.btnSaveSettings = new System.Windows.Forms.Button();
@@ -111,10 +112,10 @@
       //
       // btnHealthTest
       //
-      this.btnHealthTest.Location = new System.Drawing.Point(227, 247);
+      this.btnHealthTest.Location = new System.Drawing.Point(227, 248);
       this.btnHealthTest.Margin = new System.Windows.Forms.Padding(2);
       this.btnHealthTest.Name = "btnHealthTest";
-      this.btnHealthTest.Size = new System.Drawing.Size(70, 22);
+      this.btnHealthTest.Size = new System.Drawing.Size(70, 20);
       this.btnHealthTest.TabIndex = 16;
       this.btnHealthTest.Text = "Test";
       this.btnHealthTest.UseVisualStyleBackColor = true;
@@ -139,6 +140,17 @@
       this.lblLastError.Size = new System.Drawing.Size(286, 30);
       this.lblLastError.TabIndex = 18;
       this.lblLastError.Text = "";
+      //
+      // btnLog
+      //
+      this.btnLog.Location = new System.Drawing.Point(227, 126);
+      this.btnLog.Margin = new System.Windows.Forms.Padding(2);
+      this.btnLog.Name = "btnLog";
+      this.btnLog.Size = new System.Drawing.Size(70, 20);
+      this.btnLog.TabIndex = 19;
+      this.btnLog.Text = "Log";
+      this.btnLog.UseVisualStyleBackColor = true;
+      this.btnLog.Click += new System.EventHandler(this.btnLog_Click);
       //
       // cbxReconnect
       //
@@ -250,6 +262,7 @@
       this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
       this.ClientSize = new System.Drawing.Size(308, 336);
       this.Controls.Add(this.lblLastError);
+      this.Controls.Add(this.btnLog);
       this.Controls.Add(this.lblHealthResult);
       this.Controls.Add(this.btnHealthTest);
       this.Controls.Add(this.txtHealthHost);
@@ -301,6 +314,7 @@
     private System.Windows.Forms.Button btnHealthTest;
     private System.Windows.Forms.Label lblHealthResult;
     private System.Windows.Forms.Label lblLastError;
+    private System.Windows.Forms.Button btnLog;
   }
 }
 
