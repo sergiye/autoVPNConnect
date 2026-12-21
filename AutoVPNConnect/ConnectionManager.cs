@@ -103,10 +103,15 @@ namespace AutoVPNConnect {
 
     public ConnectionManager(ref SettingsManager rSettingsManager) {
       mSettingsManager = rSettingsManager;
+      TrackState();
       NetworkChange.NetworkAddressChanged += NetworkAddressChanged;
+      watchdog = new Timer(_ => WatchdogTick(), null, WatchdogInterval, WatchdogInterval);
     }
 
     public event Action OnStatusChanged;
+
+    //text and whether it is a warning
+    public event Action<string, bool> OnNotify;
 
     //set by a manual disconnect: hanging up changes the network addresses, which must not dial straight back
     private volatile bool manuallyDisconnected;
@@ -120,6 +125,7 @@ namespace AutoVPNConnect {
         else if (downSinceManualDisconnect)
           manuallyDisconnected = false;
       }
+      TrackState();
       if (mSettingsManager.Reconnect) {
         RestoreConnection();
       }
@@ -325,7 +331,7 @@ namespace AutoVPNConnect {
       }
     }
 
-    private string ConnectToVpn() {
+    private string ConnectToVpn(bool allowDialog = true) {
       if (IsBusy) return "Busy";
       try {
         IsBusy = true;
@@ -361,7 +367,9 @@ namespace AutoVPNConnect {
             procStartInfo = new ProcessStartInfo("rasdial.exe", rasdialCommand);
           }
           else {
-            var rasphoneCommand = " -d " + '\u0022' + vpnName + '\u0022';
+            if (!allowDialog)
+              return "No saved credentials";
+            var rasphoneCommand =" -d " + '\u0022' + vpnName + '\u0022';
             procStartInfo = new ProcessStartInfo("rasphone", rasphoneCommand);
           }
 
@@ -388,12 +396,174 @@ namespace AutoVPNConnect {
       }
     }
 
-    public void RestoreConnection() {
+    public void RestoreConnection(bool allowDialog = true) {
       if (manuallyDisconnected)
         return;
       if (!VpnIsConnected() && mSettingsManager.IsConnectionConfigured) {
-        ConnectToVpn();
+        var error = ConnectToVpn(allowDialog);
+        if (error != null && error != "Busy" && !failureNotified) {
+          //said once per outage: network events repeat the attempt
+          failureNotified = true;
+          OnNotify?.Invoke("Failed to restore the VPN connection. " + error, true);
+        }
       }
     }
+
+    #region state tracking
+
+    private static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(30);
+    private readonly Timer watchdog;
+    private readonly object stateLock = new object();
+    private bool? lastConnected;
+    private DateTime? lostAt; //set only for drops the user did not ask for
+    private bool failureNotified;
+    private volatile bool expectedDrop;
+
+    //announces transitions; called on every network change and watchdog tick, so a drop without an event is still noticed
+    private void TrackState() {
+      var connected = VpnIsConnected();
+      string message = null;
+      var isWarning = false;
+      lock (stateLock) {
+        if (lastConnected == connected)
+          return;
+        var wasConnected = lastConnected == true;
+        lastConnected = connected;
+        if (connected) {
+          failureNotified = false;
+          if (lostAt.HasValue) {
+            message = $"VPN connection restored after {Describe(DateTime.Now - lostAt.Value)}.";
+            lostAt = null;
+          }
+        }
+        else if (wasConnected && !manuallyDisconnected) {
+          lostAt = DateTime.Now;
+          if (!expectedDrop) {
+            isWarning = true;
+            message = mSettingsManager.Reconnect ? "VPN connection lost. Reconnecting..." : "VPN connection lost.";
+          }
+        }
+      }
+      if (message != null)
+        OnNotify?.Invoke(message, isWarning);
+    }
+
+    private static string Describe(TimeSpan span) {
+      if (span.TotalMinutes < 1)
+        return $"{(int)span.TotalSeconds} s";
+      if (span.TotalHours < 1)
+        return $"{(int)span.TotalMinutes} min";
+      return $"{(int)span.TotalHours} h {span.Minutes} min";
+    }
+
+    #endregion
+
+    #region tunnel health
+
+    private const int HealthCheckTimeoutMs = 3000;
+    private const int HealthCheckFailureLimit = 3;
+
+    private int watchdogRunning;
+    private int healthFailures;
+    private bool healthReconnectTried;
+    private bool healthGivenUp;
+    private string healthHost;
+    private volatile bool healthResetRequested;
+
+    //after giving up on a host the check stays quiet until it answers; a new host or re-enabling deserves a new try
+    public void ResetHealthCheck() => healthResetRequested = true;
+
+    private void ResetHealthState() {
+      healthFailures = 0;
+      healthReconnectTried = healthGivenUp = false;
+    }
+
+    private void WatchdogTick() {
+      //a slow ping or dial must not let ticks pile up behind it
+      if (Interlocked.Exchange(ref watchdogRunning, 1) != 0)
+        return;
+      try {
+        TrackState();
+        if (!IsBusy && mSettingsManager.IsConnectionConfigured && VpnIsConnected())
+          CheckTunnelHealth();
+      }
+      catch (Exception) {
+        //the next tick tries again
+      }
+      finally {
+        Volatile.Write(ref watchdogRunning, 0);
+      }
+    }
+
+    private void CheckTunnelHealth() {
+      var host = mSettingsManager.HealthCheckHost;
+      if (healthResetRequested || host != healthHost) {
+        healthResetRequested = false;
+        healthHost = host;
+        ResetHealthState();
+      }
+      if (!mSettingsManager.HealthCheckEnabled || string.IsNullOrEmpty(host)) {
+        ResetHealthState();
+        return;
+      }
+
+      if (PingHost(host).Success) {
+        ResetHealthState();
+        return;
+      }
+
+      healthFailures++;
+      if (healthGivenUp || healthFailures < HealthCheckFailureLimit)
+        return;
+      healthFailures = 0;
+
+      //reconnecting did not help last time: the host itself is the likelier culprit
+      if (healthReconnectTried) {
+        healthGivenUp = true;
+        OnNotify?.Invoke($"{host} still does not answer after reconnecting. Check that it answers pings.", true);
+        return;
+      }
+
+      var reconnect = mSettingsManager.Reconnect && !manuallyDisconnected;
+      OnNotify?.Invoke(reconnect
+        ? $"The VPN is up but {host} does not answer. Reconnecting..."
+        : $"The VPN is up but {host} does not answer.", true);
+      if (!reconnect) {
+        healthGivenUp = true; //said once; the next answer re-arms it
+        return;
+      }
+      healthReconnectTried = true;
+      //the drop caused by this hang-up is not news
+      expectedDrop = true;
+      try {
+        if (DisconnectFromVpn() == null) {
+          TrackState();
+          RestoreConnection(false);
+        }
+      }
+      finally {
+        expectedDrop = false;
+      }
+    }
+
+    //one ping, for the watchdog and for the Test button
+    public static (bool Success, long RoundtripMs, string Error) PingHost(string host) {
+      try {
+        using (var ping = new Ping()) {
+          var reply = ping.Send(host, HealthCheckTimeoutMs);
+          if (reply.Status == IPStatus.Success)
+            return (true, reply.RoundtripTime, null);
+          return (false, 0, reply.Status == IPStatus.TimedOut ? "no reply" : reply.Status.ToString());
+        }
+      }
+      catch (PingException ex) {
+        return (false, 0, ex.InnerException?.Message ?? ex.Message);
+      }
+      catch (Exception ex) {
+        return (false, 0, ex.Message);
+      }
+    }
+
+    #endregion
   }
 }

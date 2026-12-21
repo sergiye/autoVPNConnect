@@ -20,7 +20,9 @@ namespace AutoVPNConnect {
     private readonly Icon greenIcon;
     private readonly Icon redIcon;
     private readonly Icon yellowIcon;
+    private readonly ToolTip statusToolTip = new ToolTip();
     private bool showApp;
+    private bool loadingSettings;
 
     #region form decoration
 
@@ -154,6 +156,17 @@ namespace AutoVPNConnect {
       mNotifyIcon.MouseDoubleClick += menuItemShowHide_Click;
       cbxAutoStart.Checked = mSettingsManager.AutoStartApp;
       cbxReconnect.Checked = mSettingsManager.Reconnect;
+      loadingSettings = true;
+      cbxNotifications.Checked = mSettingsManager.NotificationsEnabled;
+      cbxHealthCheck.Checked = mSettingsManager.HealthCheckEnabled;
+      txtHealthHost.Text = mSettingsManager.HealthCheckHost;
+      loadingSettings = false;
+      statusToolTip.SetToolTip(cbxNotifications, "Balloons on the tray icon, so they need 'Run in background'.");
+      statusToolTip.SetToolTip(cbxHealthCheck,
+        "The VPN can read as connected while it carries nothing. Pinging a host behind it every " +
+        "30 s tells; after three misses the VPN is reconnected when 'Restore lost connection' is on.");
+      statusToolTip.SetToolTip(txtHealthHost, "A host that answers only through the VPN, e.g. an internal server or its IP.");
+      mConnectionManager.OnNotify += ShowNotification;
       if (mSettingsManager.Reconnect) {
         Task.Run(() => mConnectionManager.RestoreConnection());
       }
@@ -278,6 +291,85 @@ namespace AutoVPNConnect {
       //if (!string.IsNullOrEmpty(mSettingsManager.Password))
       //  textBoxPassword.Text = mSettingsManager.Password;
     }
+
+    //balloons belong to the tray icon, which is shown only with "Run in background"
+    private void ShowNotification(string text, bool isWarning) {
+      if (InvokeRequired) {
+        BeginInvoke(new Action(() => ShowNotification(text, isWarning)));
+        return;
+      }
+      if (!mSettingsManager.NotificationsEnabled || !mNotifyIcon.Visible)
+        return;
+      mNotifyIcon.BalloonTipTitle = Updater.ApplicationTitle + (isWarning ? " - warning" : "");
+      mNotifyIcon.BalloonTipText = text;
+      mNotifyIcon.ShowBalloonTip(5000);
+    }
+
+    private void cbxNotifications_CheckedChanged(object sender, EventArgs e) {
+      if (loadingSettings)
+        return;
+      mSettingsManager.NotificationsEnabled = cbxNotifications.Checked;
+    }
+
+    #region tunnel health check
+
+    private void cbxHealthCheck_CheckedChanged(object sender, EventArgs e) {
+      if (loadingSettings)
+        return;
+      mSettingsManager.HealthCheckEnabled = cbxHealthCheck.Checked;
+      mConnectionManager.ResetHealthCheck();
+      if (cbxHealthCheck.Checked)
+        TestHealthHost();
+      else
+        ShowHealthResult(string.Empty, Color.Black);
+    }
+
+    private void txtHealthHost_Validated(object sender, EventArgs e) {
+      var host = txtHealthHost.Text.Trim();
+      if (host == mSettingsManager.HealthCheckHost)
+        return;
+      mSettingsManager.HealthCheckHost = host;
+      mConnectionManager.ResetHealthCheck();
+      if (cbxHealthCheck.Checked)
+        TestHealthHost();
+    }
+
+    private void btnHealthTest_Click(object sender, EventArgs e) {
+      TestHealthHost();
+    }
+
+    private async void TestHealthHost() {
+      var host = txtHealthHost.Text.Trim();
+      if (host.Length == 0) {
+        ShowHealthResult("Enter a host that answers only through the VPN.", Color.Firebrick);
+        txtHealthHost.Focus();
+        return;
+      }
+      mSettingsManager.HealthCheckHost = host;
+      btnHealthTest.Enabled = false;
+      ShowHealthResult("Pinging...", Color.Blue);
+      var result = await Task.Run(() => ConnectionManager.PingHost(host));
+      var vpnUp = await Task.Run(() => mConnectionManager.VpnIsConnected());
+      btnHealthTest.Enabled = true;
+
+      //a host that answers with the VPN down proves nothing about the tunnel
+      if (result.Success && !vpnUp)
+        ShowHealthResult("Answers even without the VPN: pick a host reachable only through it.", Color.Firebrick);
+      else if (result.Success)
+        ShowHealthResult($"Answers through the VPN ({result.RoundtripMs} ms).", Color.Green);
+      else if (!vpnUp)
+        ShowHealthResult($"No answer ({result.Error}). Connect the VPN and test again.", Color.Firebrick);
+      else
+        ShowHealthResult($"No answer ({result.Error}).", Color.Firebrick);
+    }
+
+    private void ShowHealthResult(string text, Color color) {
+      lblHealthResult.Text = text;
+      lblHealthResult.ForeColor = color;
+      statusToolTip.SetToolTip(lblHealthResult, text);
+    }
+
+    #endregion
 
     private void menuReconnect_Click(object sender, EventArgs e) {
       cbxReconnect.Checked = !cbxReconnect.Checked;

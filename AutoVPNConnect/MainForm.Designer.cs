@@ -26,6 +26,12 @@
       this.components = new System.ComponentModel.Container();
       this.lblConnectsTo = new System.Windows.Forms.Label();
       this.cbxRunInBackground = new System.Windows.Forms.CheckBox();
+      this.cbxNotifications = new System.Windows.Forms.CheckBox();
+      this.cbxHealthCheck = new System.Windows.Forms.CheckBox();
+      this.lblHealthHost = new System.Windows.Forms.Label();
+      this.txtHealthHost = new System.Windows.Forms.TextBox();
+      this.btnHealthTest = new System.Windows.Forms.Button();
+      this.lblHealthResult = new System.Windows.Forms.Label();
       this.cbxReconnect = new System.Windows.Forms.CheckBox();
       this.cbxAutoStart = new System.Windows.Forms.CheckBox();
       this.btnSaveSettings = new System.Windows.Forms.Button();
@@ -58,9 +64,73 @@
       this.cbxRunInBackground.TabIndex = 11;
       this.cbxRunInBackground.Text = "Run in background";
       this.cbxRunInBackground.UseVisualStyleBackColor = true;
-      // 
+      //
+      // cbxNotifications
+      //
+      this.cbxNotifications.AutoSize = true;
+      this.cbxNotifications.Location = new System.Drawing.Point(14, 205);
+      this.cbxNotifications.Margin = new System.Windows.Forms.Padding(2);
+      this.cbxNotifications.Name = "cbxNotifications";
+      this.cbxNotifications.Size = new System.Drawing.Size(113, 17);
+      this.cbxNotifications.TabIndex = 12;
+      this.cbxNotifications.Text = "Show notifications";
+      this.cbxNotifications.UseVisualStyleBackColor = true;
+      this.cbxNotifications.CheckedChanged += new System.EventHandler(this.cbxNotifications_CheckedChanged);
+      //
+      // cbxHealthCheck
+      //
+      this.cbxHealthCheck.AutoSize = true;
+      this.cbxHealthCheck.Location = new System.Drawing.Point(14, 226);
+      this.cbxHealthCheck.Margin = new System.Windows.Forms.Padding(2);
+      this.cbxHealthCheck.Name = "cbxHealthCheck";
+      this.cbxHealthCheck.Size = new System.Drawing.Size(190, 17);
+      this.cbxHealthCheck.TabIndex = 13;
+      this.cbxHealthCheck.Text = "Check that the VPN carries traffic";
+      this.cbxHealthCheck.UseVisualStyleBackColor = true;
+      this.cbxHealthCheck.CheckedChanged += new System.EventHandler(this.cbxHealthCheck_CheckedChanged);
+      //
+      // lblHealthHost
+      //
+      this.lblHealthHost.AutoSize = true;
+      this.lblHealthHost.Location = new System.Drawing.Point(29, 251);
+      this.lblHealthHost.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
+      this.lblHealthHost.Name = "lblHealthHost";
+      this.lblHealthHost.Size = new System.Drawing.Size(51, 13);
+      this.lblHealthHost.TabIndex = 14;
+      this.lblHealthHost.Text = "Ping host";
+      //
+      // txtHealthHost
+      //
+      this.txtHealthHost.Location = new System.Drawing.Point(90, 248);
+      this.txtHealthHost.Margin = new System.Windows.Forms.Padding(2);
+      this.txtHealthHost.Name = "txtHealthHost";
+      this.txtHealthHost.Size = new System.Drawing.Size(131, 20);
+      this.txtHealthHost.TabIndex = 15;
+      this.txtHealthHost.Validated += new System.EventHandler(this.txtHealthHost_Validated);
+      //
+      // btnHealthTest
+      //
+      this.btnHealthTest.Location = new System.Drawing.Point(227, 247);
+      this.btnHealthTest.Margin = new System.Windows.Forms.Padding(2);
+      this.btnHealthTest.Name = "btnHealthTest";
+      this.btnHealthTest.Size = new System.Drawing.Size(70, 22);
+      this.btnHealthTest.TabIndex = 16;
+      this.btnHealthTest.Text = "Test";
+      this.btnHealthTest.UseVisualStyleBackColor = true;
+      this.btnHealthTest.Click += new System.EventHandler(this.btnHealthTest_Click);
+      //
+      // lblHealthResult
+      //
+      this.lblHealthResult.AutoEllipsis = true;
+      this.lblHealthResult.Location = new System.Drawing.Point(11, 271);
+      this.lblHealthResult.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
+      this.lblHealthResult.Name = "lblHealthResult";
+      this.lblHealthResult.Size = new System.Drawing.Size(286, 26);
+      this.lblHealthResult.TabIndex = 17;
+      this.lblHealthResult.Text = "";
+      //
       // cbxReconnect
-      // 
+      //
       this.cbxReconnect.AutoSize = true;
       this.cbxReconnect.Location = new System.Drawing.Point(14, 163);
       this.cbxReconnect.Margin = new System.Windows.Forms.Padding(2);
@@ -167,7 +237,13 @@
       // 
       this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
       this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-      this.ClientSize = new System.Drawing.Size(308, 212);
+      this.ClientSize = new System.Drawing.Size(308, 304);
+      this.Controls.Add(this.lblHealthResult);
+      this.Controls.Add(this.btnHealthTest);
+      this.Controls.Add(this.txtHealthHost);
+      this.Controls.Add(this.lblHealthHost);
+      this.Controls.Add(this.cbxHealthCheck);
+      this.Controls.Add(this.cbxNotifications);
       this.Controls.Add(this.cbxRunInBackground);
       this.Controls.Add(this.btnSaveSettings);
       this.Controls.Add(this.lblConnectionStatus);
@@ -206,6 +282,12 @@
     private System.Windows.Forms.Button btnSaveSettings;
     private System.Windows.Forms.CheckBox cbxRunInBackground;
     private System.Windows.Forms.Button btnToggle;
+    private System.Windows.Forms.CheckBox cbxNotifications;
+    private System.Windows.Forms.CheckBox cbxHealthCheck;
+    private System.Windows.Forms.Label lblHealthHost;
+    private System.Windows.Forms.TextBox txtHealthHost;
+    private System.Windows.Forms.Button btnHealthTest;
+    private System.Windows.Forms.Label lblHealthResult;
   }
 }
 

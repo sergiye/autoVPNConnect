@@ -129,5 +129,23 @@ namespace AutoVPNConnect {
       get => settings.GetValue("ApplicationEnabled", false);
       set => settings.SetValue("ApplicationEnabled", value);
     }
+
+    //tray balloons for drops, restores and failures
+    public bool NotificationsEnabled {
+      get => settings.GetValue("NotificationsEnabled", true);
+      set => settings.SetValue("NotificationsEnabled", value);
+    }
+
+    //the interface can read as up while the tunnel carries nothing: only a ping through it tells the two apart
+    public bool HealthCheckEnabled {
+      get => settings.GetValue("HealthCheckEnabled", false);
+      set => settings.SetValue("HealthCheckEnabled", value);
+    }
+
+    //a host that answers only through the VPN, e.g. an internal server
+    public string HealthCheckHost {
+      get => settings.GetValue("HealthCheckHost", "");
+      set => settings.SetValue("HealthCheckHost", value?.Trim() ?? "");
+    }
   }
 }
