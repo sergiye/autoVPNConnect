@@ -190,7 +190,9 @@ namespace AutoVPNConnect {
         message => InvokeRequired
           ? (bool)Invoke(new Func<bool>(() => MessageBox.Show(this, message, Updater.ApplicationName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK))
           : MessageBox.Show(this, message, Updater.ApplicationName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK,
-        () => toolStripMenuItemExit_Click(null, EventArgs.Empty)
+        () => toolStripMenuItemExit_Click(null, EventArgs.Empty),
+        //the default replaces the executable without asking; off, the update is only offered
+        autoUpdate: false
       );
 
       UpdateUI();
