@@ -8,7 +8,11 @@ using Microsoft.Win32;
 namespace AutoVPNConnect {
   class SettingsManager {
     private readonly PersistentSettings settings;
-    private static readonly string encryptionKey = "123456789012345678901234";
+
+    //passwords used to be 3DES-encrypted with this key, which is public: kept only to read such a value once and store it again with DPAPI
+    private static readonly string legacyEncryptionKey = "123456789012345678901234";
+    private const string ProtectedPrefix = "dpapi:";
+    private static readonly byte[] ProtectionEntropy = Encoding.UTF8.GetBytes("AutoVPNConnect.Password");
 
     public SettingsManager(PersistentSettings settings) {
       this.settings = settings;
@@ -16,30 +20,25 @@ namespace AutoVPNConnect {
 
     internal bool IsConnectionConfigured => !string.IsNullOrEmpty(VpnConnectionName) && VpnConnectionName != "No settings found";
 
-    private static string Encrypt(string value) {
+    //DPAPI ties the ciphertext to the Windows user account: another account or machine cannot decrypt it
+    private static string Protect(string value) {
       if (string.IsNullOrEmpty(value))
         return null;
-
-      using (var tripleDes = new TripleDESCryptoServiceProvider {
-        Key = Encoding.UTF8.GetBytes(encryptionKey),
-        Mode = CipherMode.ECB,
-        Padding = PaddingMode.PKCS7
-      }) {
-        using (var cTransform = tripleDes.CreateEncryptor()) {
-          var inputArray = Encoding.UTF8.GetBytes(value);
-          var resultArray = cTransform.TransformFinalBlock(inputArray, 0, inputArray.Length);
-          tripleDes.Clear();
-          return Convert.ToBase64String(resultArray, 0, resultArray.Length);
-        }
-      }
+      var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), ProtectionEntropy, DataProtectionScope.CurrentUser);
+      return ProtectedPrefix + Convert.ToBase64String(bytes);
     }
 
-    private static string Decrypt(string encryptedPassword) {
+    private static string Unprotect(string stored) {
+      var bytes = ProtectedData.Unprotect(Convert.FromBase64String(stored.Substring(ProtectedPrefix.Length)), ProtectionEntropy, DataProtectionScope.CurrentUser);
+      return Encoding.UTF8.GetString(bytes);
+    }
+
+    private static string DecryptLegacy(string encryptedPassword) {
       if (string.IsNullOrEmpty(encryptedPassword))
         return encryptedPassword;
 
       using (var tripleDes = new TripleDESCryptoServiceProvider {
-        Key = Encoding.UTF8.GetBytes(encryptionKey),
+        Key = Encoding.UTF8.GetBytes(legacyEncryptionKey),
         Mode = CipherMode.ECB,
         Padding = PaddingMode.PKCS7
       }) {
@@ -94,8 +93,29 @@ namespace AutoVPNConnect {
     }
 
     public string Password {
-      get => Decrypt(settings.GetValue("Password", ""));
-      set => settings.SetValue("Password", Encrypt(value) ?? "");
+      get {
+        var stored = settings.GetValue("Password", "");
+        if (string.IsNullOrEmpty(stored))
+          return stored;
+        try {
+          if (stored.StartsWith(ProtectedPrefix, StringComparison.Ordinal))
+            return Unprotect(stored);
+          //written by an earlier version: store it again under DPAPI
+          var password = DecryptLegacy(stored);
+          try {
+            Password = password;
+          }
+          catch (Exception) {
+            //the password was still read, re-storing is retried on the next read
+          }
+          return password;
+        }
+        catch (Exception) {
+          //unreadable, e.g. settings copied from another Windows account: the dial falls back to the credentials Windows holds
+          return "";
+        }
+      }
+      set => settings.SetValue("Password", Protect(value) ?? "");
     }
 
     public bool AutoStartApp {
