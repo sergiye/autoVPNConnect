@@ -55,7 +55,8 @@ namespace AutoVPNConnect {
       try {
         using (var key = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run")) {
           if (key != null) {
-            var regValue = key.GetValue(Updater.ApplicationName)?.ToString();
+            //entries written by earlier versions are not quoted
+            var regValue = key.GetValue(Updater.ApplicationName)?.ToString()?.Trim('"');
             return Updater.CurrentFileLocation.Equals(regValue, StringComparison.OrdinalIgnoreCase);
           }
         }
@@ -71,7 +72,8 @@ namespace AutoVPNConnect {
         using (var key = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true)) {
           if (key != null) {
             if (enabled)
-              key.SetValue(Updater.ApplicationName, Application.ExecutablePath);
+              //unquoted, a path with spaces lets Windows try "C:\Program.exe" and the like first
+              key.SetValue(Updater.ApplicationName, '"' + Application.ExecutablePath + '"');
             else
               key.DeleteValue(Updater.ApplicationName, false);
           }
