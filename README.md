@@ -15,8 +15,11 @@ AutoVPNConnect - is free software that can auto reconnect your VPN if it was dis
  - Reconnects automatically when the VPN is lost: the connection is restored when the network configuration changes (the `Restore lost connection` option). The option only permits restoring, ticking it does not dial; the app still connects at startup when it is ticked.
  - Keeps a manual disconnect: after `Disconnect` (`Force disconnect` in the tray menu) the VPN is not redialled until you connect again, even with `Restore lost connection` ticked. A VPN connected from outside the app (the network flyout, `rasphone`) ends the manual disconnect too.
  - Reconnects with the saved user/password (the Windows RAS API is used, `rasdial` as a fallback).
- - Reconnects without the saved user/password: the credentials stored in the Windows VPN connection are used, and if there are none, the standard VPN connection dialog (`rasphone`) is displayed.
+ - Reconnects without the saved user/password: the credentials stored in the Windows VPN connection are used for the dial only (they are not copied into the app settings), and if there are none, the standard VPN connection dialog (`rasphone`) is displayed.
  - Recovers from the Windows error 633 ("port already in use"): the leftovers of previous dials are hung up and the dial is repeated. As the last resort the Remote Access Connection Manager service (`RasMan`) is restarted (the UAC prompt appears, no more than once in 10 minutes).
+ - Retries a failed reconnect on its own: after 30 s, then after a delay doubling up to 10 min, until the VPN is up (with `Restore lost connection` ticked). Retries never open the `rasphone` dialog: without saved credentials they pause until the VPN connects or the settings are saved. A manual disconnect stops them.
+ - Shows why the last connection attempt failed, in the window under the settings.
+ - Writes the connection history to a log in the standard JSON Lines format, see below.
  - Detects a VPN that reads as connected but carries no traffic (`Check that the VPN carries traffic`): a host behind the VPN is pinged every 30 s, and after three misses the VPN is reconnected if `Restore lost connection` is ticked, otherwise you are notified once. If the host still does not answer after one reconnect, the app stops reconnecting for it and says so; the check acts again once the host answers.
  - Shows tray notifications (`Show notifications`) when the VPN is lost, restored (with the outage duration) or fails to reconnect. They belong to the tray icon, so they need `Run in background`.
  - Runs as a background application with a tray icon. The colour of the icon shows the state: green - connected, red - disconnected, yellow - busy.
@@ -35,10 +38,29 @@ The password is protected with Windows DPAPI: it is tied to your Windows user ac
 
 ### Tray and system menu
 
- - Tray menu: Show/Hide, Connect/Force disconnect, Start with system, Restore lost connection, Site, Check for updates, About, Exit. A double click on the tray icon shows or hides the window.
+ - Tray menu: Show/Hide, Connect/Force disconnect, Start with system, Restore lost connection, Connection log, Site, Check for updates, About, Exit. A double click on the tray icon shows or hides the window.
  - The system menu of the window (click on the icon of the title) has the extra items: Always on top, Site, Check for updates, About.
  - The window snaps to the edges of the screen.
  - Only one instance of the app can run at the same time.
+
+### Connection log
+
+Events are appended to `%LOCALAPPDATA%\AutoVPNConnect\connection.jsonl`, in [JSON Lines](https://jsonlines.org): one JSON object per line, readable by `jq`, PowerShell's `ConvertFrom-Json` or a log collector. `Connection log` in the tray menu opens it. The file rotates at 1 MB into `connection.1.jsonl`.
+
+Every line has `time` (RFC 3339, local time with offset), `level` (`info`, `warning`, `error`) and `event`; other fields depend on the event:
+
+```json
+{"time":"2026-09-24T09:12:03.412+04:00","level":"warning","event":"connection_lost","connection":"Office VPN"}
+{"time":"2026-09-24T09:12:34.020+04:00","level":"warning","event":"connect_failed","connection":"Office VPN","attempt":1,"error":"Error 800: ...","retryInSeconds":30}
+{"time":"2026-09-24T09:13:05.871+04:00","level":"info","event":"connected","connection":"Office VPN","outageSeconds":62}
+```
+
+Events: `app_started`, `connected`, `disconnected` (manual or by the health check), `connection_lost`, `connect_failed`, `retries_suspended`, `health_check_failed`, `health_check_recovered`, `tunnel_unresponsive`, `health_check_inconclusive`.
+
+```powershell
+Get-Content $env:LOCALAPPDATA\AutoVPNConnect\connection.jsonl | ConvertFrom-Json |
+  Where-Object event -eq connection_lost | Format-Table time, connection
+```
 
 ### Requirements
 
