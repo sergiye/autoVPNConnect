@@ -128,7 +128,7 @@ namespace AutoVPNConnect {
       }
 
       menuItemAutoStart = new ToolStripMenuItem(cbxAutoStart.Text, null, (_, _) => { cbxAutoStart.Checked = !cbxAutoStart.Checked; });
-      menuItemReconnect = new ToolStripMenuItem("Restore connection", null, menuReconnect_Click);
+      menuItemReconnect = new ToolStripMenuItem("Restore lost connection", null, menuReconnect_Click);
       menuItemConnect = new ToolStripMenuItem("Connect", null, btnToggle_Click);
       btnToggle.Click += btnToggle_Click;
       mNotifyIcon = new NotifyIconAdv {
@@ -154,6 +154,9 @@ namespace AutoVPNConnect {
       mNotifyIcon.MouseDoubleClick += menuItemShowHide_Click;
       cbxAutoStart.Checked = mSettingsManager.AutoStartApp;
       cbxReconnect.Checked = mSettingsManager.Reconnect;
+      if (mSettingsManager.Reconnect) {
+        Task.Run(() => mConnectionManager.RestoreConnection());
+      }
 
       var runInBackground = new UserOption("StartApplicationMinimized", false, cbxRunInBackground, settings);
       runInBackground.Changed += (_, _) => {
@@ -241,11 +244,7 @@ namespace AutoVPNConnect {
     private void cbxReconnect_CheckedChanged(object sender, EventArgs e) {
       mSettingsManager.Reconnect = cbxReconnect.Checked;
       menuItemReconnect.Checked = cbxReconnect.Checked;
-      if (cbxReconnect.Checked) {
-        Task.Run(() => {
-          mConnectionManager?.RestoreConnection();
-        });
-      }
+      //a setting only: it permits restoring a lost connection, ticking it does not dial
     }
 
     private void UpdateUI() {
@@ -259,7 +258,8 @@ namespace AutoVPNConnect {
       var isConnecting = mConnectionManager?.IsBusy ?? false;
       var isConnected = mConnectionManager?.VpnIsConnected() ?? false;
       var isConnectedText = isConnecting ? "Busy" : isConnected ? "Connected" : "Disconnected";
-      btnToggle.Text = menuItemConnect.Text = isConnected ? "Disconnect" : "Connect";
+      btnToggle.Text = isConnected ? "Disconnect" : "Connect";
+      menuItemConnect.Text = isConnected ? "Force disconnect" : "Connect";
       btnToggle.Enabled = menuItemConnect.Enabled = !connectionName.IsNullOrEmpty() && !isConnecting;
 
       lblConnectionStatus.Text = "Connection status: " + isConnectedText;

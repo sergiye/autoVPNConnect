@@ -108,7 +108,18 @@ namespace AutoVPNConnect {
 
     public event Action OnStatusChanged;
 
+    //set by a manual disconnect: hanging up changes the network addresses, which must not dial straight back
+    private volatile bool manuallyDisconnected;
+    //a connection made outside the application ends the manual disconnect, but only once the tunnel was seen down after it
+    private volatile bool downSinceManualDisconnect;
+
     private void NetworkAddressChanged(object sender, EventArgs e) {
+      if (manuallyDisconnected) {
+        if (!VpnIsConnected())
+          downSinceManualDisconnect = true;
+        else if (downSinceManualDisconnect)
+          manuallyDisconnected = false;
+      }
       if (mSettingsManager.Reconnect) {
         RestoreConnection();
       }
@@ -148,9 +159,16 @@ namespace AutoVPNConnect {
     public void ToggleConnection() {
       Task.Run(() => {
         if (VpnIsConnected()) {
-          DisconnectFromVpn();
+          downSinceManualDisconnect = false;
+          manuallyDisconnected = true;
+          var connected = DisconnectFromVpn() != null && VpnIsConnected();
+          if (connected)
+            manuallyDisconnected = false; //still connected, keep restoring after drops
+          else
+            downSinceManualDisconnect = !VpnIsConnected();
         }
         else {
+          manuallyDisconnected = false;
           ConnectToVpn();
         }
       });
@@ -371,6 +389,8 @@ namespace AutoVPNConnect {
     }
 
     public void RestoreConnection() {
+      if (manuallyDisconnected)
+        return;
       if (!VpnIsConnected() && mSettingsManager.IsConnectionConfigured) {
         ConnectToVpn();
       }
