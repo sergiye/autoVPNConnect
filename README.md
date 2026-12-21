@@ -12,26 +12,30 @@ AutoVPNConnect - is free software that can auto reconnect your VPN if it was dis
 ### What can it do?
 
  - Shows the state of the VPN connection (Connected / Disconnected / Busy) and connects or disconnects it with one button.
- - Reconnects automatically when the VPN is lost: the connection is restored when the network configuration changes (the `Restore connection` option).
+ - Reconnects automatically when the VPN is lost: the connection is restored when the network configuration changes (the `Restore lost connection` option). The option only permits restoring, ticking it does not dial; the app still connects at startup when it is ticked.
+ - Keeps a manual disconnect: after `Disconnect` (`Force disconnect` in the tray menu) the VPN is not redialled until you connect again, even with `Restore lost connection` ticked. A VPN connected from outside the app (the network flyout, `rasphone`) ends the manual disconnect too.
  - Reconnects with the saved user/password (the Windows RAS API is used, `rasdial` as a fallback).
  - Reconnects without the saved user/password: the credentials stored in the Windows VPN connection are used, and if there are none, the standard VPN connection dialog (`rasphone`) is displayed.
  - Recovers from the Windows error 633 ("port already in use"): the leftovers of previous dials are hung up and the dial is repeated. As the last resort the Remote Access Connection Manager service (`RasMan`) is restarted (the UAC prompt appears, no more than once in 10 minutes).
+ - Detects a VPN that reads as connected but carries no traffic (`Check that the VPN carries traffic`): a host behind the VPN is pinged every 30 s, and after three misses the VPN is reconnected if `Restore lost connection` is ticked, otherwise you are notified once. If the host still does not answer after one reconnect, the app stops reconnecting for it and says so; the check acts again once the host answers.
+ - Shows tray notifications (`Show notifications`) when the VPN is lost, restored (with the outage duration) or fails to reconnect. They belong to the tray icon, so they need `Run in background`.
  - Runs as a background application with a tray icon. The colour of the icon shows the state: green - connected, red - disconnected, yellow - busy.
  - Can start with Windows (`Start application with system`) and start hidden in the tray (`Run in background`, closing the window then only hides it).
- - Checks for updates and opens the project site from the app.
+ - Checks for updates and opens the project site from the app. A new version is only offered: nothing is installed without asking.
  - No installation required, just save the executable file anywhere on your computer and run it.
 
 ### How to use it
 
 1. Connect to your VPN the usual way, then start the app and choose the connection in the `Connection` list (the list contains the VPN connections that are active now; if there are none, the app offers to open the Windows network connections).
 2. Enter the user name and password if the VPN connection has no saved credentials, then press `Save`.
-3. Switch on `Restore connection` to reconnect automatically, `Start application with system` and `Run in background` if the app should work unattended.
+3. Switch on `Restore lost connection` to reconnect automatically, `Start application with system` and `Run in background` if the app should work unattended.
+4. Optional: to detect a tunnel that is up but dead, tick `Check that the VPN carries traffic` and enter in `Ping host` a host that answers only through the VPN, such as an internal server. `Test` checks it, and warns if the host also answers with the VPN down.
 
-The password is not stored as a plain text, but it is encoded with a key built into the app, so this only protects it from a casual look. Use the credentials of the Windows VPN connection if this is not acceptable.
+The password is protected with Windows DPAPI: it is tied to your Windows user account, and a copy of the settings taken to another account or machine cannot decrypt it. A password saved by an earlier version, which used a key built into the app, is converted on the first read.
 
 ### Tray and system menu
 
- - Tray menu: Show/Hide, Connect/Disconnect, Start with system, Restore connection, Site, Check for updates, About, Exit. A double click on the tray icon shows or hides the window.
+ - Tray menu: Show/Hide, Connect/Force disconnect, Start with system, Restore lost connection, Site, Check for updates, About, Exit. A double click on the tray icon shows or hides the window.
  - The system menu of the window (click on the icon of the title) has the extra items: Always on top, Site, Check for updates, About.
  - The window snaps to the edges of the screen.
  - Only one instance of the app can run at the same time.
