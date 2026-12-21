@@ -440,8 +440,12 @@ namespace AutoVPNConnect {
     private bool retriesNeedCredentials;
 
     private void SuspendRetriesForCredentials() {
-      lock (retryLock)
+      lock (retryLock) {
+        if (retriesNeedCredentials)
+          return;
         retriesNeedCredentials = true;
+      }
+      ConnectionLog.Warning("retries_suspended", new { connection = ConnectionName, reason = "no_saved_credentials" });
     }
 
     //back to a first retry after 30 s, e.g. once the VPN is up again or the settings change
@@ -465,8 +469,16 @@ namespace AutoVPNConnect {
         var doublings = Math.Min(failedAttempts - 1, 10);
         var delay = TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, FirstRetryDelay.Ticks << doublings));
         nextRetryAt = DateTime.Now + delay;
+        ConnectionLog.Warning("connect_failed", new {
+          connection = ConnectionName,
+          attempt = failedAttempts,
+          error,
+          retryInSeconds = mSettingsManager.Reconnect && !manuallyDisconnected ? (int?)delay.TotalSeconds : null,
+        });
       }
     }
+
+    private string ConnectionName => mSettingsManager.VpnConnectionName;
 
     private bool IsRetryDue() {
       lock (retryLock)
@@ -499,14 +511,23 @@ namespace AutoVPNConnect {
           failureNotified = false;
           LastError = null;
           ResetRetrySchedule();
-          if (lostAt.HasValue) {
-            message = $"VPN connection restored after {Describe(DateTime.Now - lostAt.Value)}.";
+          var outage = lostAt.HasValue ? DateTime.Now - lostAt.Value : (TimeSpan?)null;
+          ConnectionLog.Info("connected", new { connection = ConnectionName, outageSeconds = (int?)outage?.TotalSeconds });
+          if (outage.HasValue) {
+            message = $"VPN connection restored after {Describe(outage.Value)}.";
             lostAt = null;
           }
         }
-        else if (wasConnected && !manuallyDisconnected) {
+        else if (wasConnected && manuallyDisconnected) {
+          ConnectionLog.Info("disconnected", new { connection = ConnectionName, reason = "manual" });
+        }
+        else if (wasConnected) {
           lostAt = DateTime.Now;
-          if (!expectedDrop) {
+          if (expectedDrop) {
+            ConnectionLog.Info("disconnected", new { connection = ConnectionName, reason = "health_check" });
+          }
+          else {
+            ConnectionLog.Warning("connection_lost", new { connection = ConnectionName });
             isWarning = true;
             message = mSettingsManager.Reconnect ? "VPN connection lost. Reconnecting..." : "VPN connection lost.";
           }
@@ -586,24 +607,32 @@ namespace AutoVPNConnect {
         return;
       nextHealthCheckAt = DateTime.Now + HealthCheckInterval;
 
-      if (PingHost(host).Success) {
+      var ping = PingHost(host);
+      if (ping.Success) {
+        if (healthFailures > 0 || healthGivenUp)
+          ConnectionLog.Info("health_check_recovered", new { connection = ConnectionName, host });
         ResetHealthState();
         return;
       }
 
       healthFailures++;
-      if (healthGivenUp || healthFailures < HealthCheckFailureLimit)
+      if (healthGivenUp)
+        return;
+      ConnectionLog.Warning("health_check_failed", new { connection = ConnectionName, host, failures = healthFailures, error = ping.Error });
+      if (healthFailures < HealthCheckFailureLimit)
         return;
       healthFailures = 0;
 
       //reconnecting did not help last time: the host itself is the likelier culprit
       if (healthReconnectTried) {
         healthGivenUp = true;
+        ConnectionLog.Error("health_check_inconclusive", new { connection = ConnectionName, host });
         OnNotify?.Invoke($"{host} still does not answer after reconnecting. Check that it answers pings.", true);
         return;
       }
 
       var reconnect = mSettingsManager.Reconnect && !manuallyDisconnected;
+      ConnectionLog.Error("tunnel_unresponsive", new { connection = ConnectionName, host, action = reconnect ? "reconnect" : "none" });
       OnNotify?.Invoke(reconnect
         ? $"The VPN is up but {host} does not answer. Reconnecting..."
         : $"The VPN is up but {host} does not answer.", true);

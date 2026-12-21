@@ -2,6 +2,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -145,6 +146,7 @@ namespace AutoVPNConnect {
           menuItemAutoStart,
           menuItemReconnect,
           new ToolStripSeparator(),
+          new ToolStripMenuItem("Connection log", null, (_, _) => OpenConnectionLog()),
           new ToolStripMenuItem("Site", null, (_, _) => Updater.VisitAppSite()),
           new ToolStripMenuItem("Check for updates", null, (_, _) => Updater.CheckForUpdates(Updater.CheckUpdatesMode.AllMessages)),
           new ToolStripMenuItem("About…", null, (_, _) => Updater.ShowAbout()),
@@ -167,6 +169,7 @@ namespace AutoVPNConnect {
         "30 s tells; after three misses the VPN is reconnected when 'Restore lost connection' is on.");
       statusToolTip.SetToolTip(txtHealthHost, "A host that answers only through the VPN, e.g. an internal server or its IP.");
       mConnectionManager.OnNotify += ShowNotification;
+      ConnectionLog.Info("app_started", new { version = assembly.GetName().Version.ToString() });
       if (mSettingsManager.Reconnect) {
         Task.Run(() => mConnectionManager.RestoreConnection());
       }
@@ -380,6 +383,20 @@ namespace AutoVPNConnect {
     }
 
     #endregion
+
+    private static void OpenConnectionLog() {
+      if (!File.Exists(ConnectionLog.FilePath)) {
+        MessageBox.Show("No connection events have been recorded yet.", Updater.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+      try {
+        //notepad rather than the shell: .jsonl often has no associated program
+        Process.Start("notepad.exe", '"' + ConnectionLog.FilePath + '"');
+      }
+      catch (Exception ex) {
+        MessageBox.Show($"Cannot open {ConnectionLog.FilePath}:{Environment.NewLine}{ex.Message}", Updater.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+      }
+    }
 
     private void menuReconnect_Click(object sender, EventArgs e) {
       cbxReconnect.Checked = !cbxReconnect.Checked;
