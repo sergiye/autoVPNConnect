@@ -243,7 +243,10 @@ namespace AutoVPNConnect {
     }
 
     //last resort: Windows keeps the port marked as in use until Remote Access Connection Manager is restarted
-    private static bool RestartRasMan() {
+    private bool RestartRasMan() {
+      //the restart drops every VPN and dial-up connection of the machine, so it can be switched off
+      if (!mSettingsManager.FixStuckPort)
+        return false;
       if (DateTime.UtcNow - lastRasManRestart < RasManRestartInterval)
         return false;
       lastRasManRestart = DateTime.UtcNow;

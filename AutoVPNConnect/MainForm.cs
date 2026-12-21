@@ -161,10 +161,14 @@ namespace AutoVPNConnect {
       cbxAutoStart.Checked = mSettingsManager.AutoStartApp;
       cbxReconnect.Checked = mSettingsManager.Reconnect;
       loadingSettings = true;
+      cbxFixStuckPort.Checked = mSettingsManager.FixStuckPort;
       cbxNotifications.Checked = mSettingsManager.NotificationsEnabled;
       cbxHealthCheck.Checked = mSettingsManager.HealthCheckEnabled;
       txtHealthHost.Text = mSettingsManager.HealthCheckHost;
       loadingSettings = false;
+      statusToolTip.SetToolTip(cbxFixStuckPort,
+        "When Windows keeps the VPN port in use (error 633), restart the RasMan service and dial again. " +
+        "This drops every VPN and dial-up connection of the machine and asks for administrator rights.");
       statusToolTip.SetToolTip(cbxNotifications, "Balloons on the tray icon, so they need 'Run in background'.");
       statusToolTip.SetToolTip(cbxHealthCheck,
         "The VPN can read as connected while it carries nothing. Pinging a host behind it every " +
@@ -318,6 +322,12 @@ namespace AutoVPNConnect {
       mNotifyIcon.BalloonTipTitle = Updater.ApplicationTitle + (isWarning ? " - warning" : "");
       mNotifyIcon.BalloonTipText = text;
       mNotifyIcon.ShowBalloonTip(5000);
+    }
+
+    private void cbxFixStuckPort_CheckedChanged(object sender, EventArgs e) {
+      if (loadingSettings)
+        return;
+      mSettingsManager.FixStuckPort = cbxFixStuckPort.Checked;
     }
 
     private void cbxNotifications_CheckedChanged(object sender, EventArgs e) {

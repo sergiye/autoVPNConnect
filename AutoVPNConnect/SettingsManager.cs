@@ -130,6 +130,12 @@ namespace AutoVPNConnect {
       set => settings.SetValue("ApplicationEnabled", value);
     }
 
+    //allows restarting the RasMan service to recover from RAS error 633; on by default, without it such a failure needs manual intervention
+    public bool FixStuckPort {
+      get => settings.GetValue("FixStuckPort", true);
+      set => settings.SetValue("FixStuckPort", value);
+    }
+
     //tray balloons for drops, restores and failures
     public bool NotificationsEnabled {
       get => settings.GetValue("NotificationsEnabled", true);
