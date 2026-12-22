@@ -406,7 +406,7 @@ namespace AutoVPNConnect {
         return;
       }
       try {
-        //notepad rather than the shell: .jsonl often has no associated program
+        //notepad rather than the shell: .log may have no associated program
         Process.Start("notepad.exe", '"' + ConnectionLog.FilePath + '"');
       }
       catch (Exception ex) {

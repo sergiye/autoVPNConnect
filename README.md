@@ -45,21 +45,20 @@ The password is protected with Windows DPAPI: it is tied to your Windows user ac
 
 ### Connection log
 
-Events are appended to `%LOCALAPPDATA%\AutoVPNConnect\connection.jsonl`, in [JSON Lines](https://jsonlines.org): one JSON object per line, readable by `jq`, PowerShell's `ConvertFrom-Json` or a log collector. `Connection log` in the tray menu opens it. The file rotates at 1 MB into `connection.1.jsonl`.
+Events are appended to `%LOCALAPPDATA%\AutoVPNConnect\connection.log` as plain text, one event per line. `Connection log` in the tray menu opens it. The file rotates at 1 MB into `connection.1.log`.
 
-Every line has `time` (RFC 3339, local time with offset), `level` (`info`, `warning`, `error`) and `event`; other fields depend on the event:
+Every line has the local time, the level (`INFO`, `WARNING`, `ERROR`) and the event name; the `name=value` fields that follow depend on the event:
 
-```json
-{"time":"2026-09-24T09:12:03.412+04:00","level":"warning","event":"connection_lost","connection":"Office VPN"}
-{"time":"2026-09-24T09:12:34.020+04:00","level":"warning","event":"connect_failed","connection":"Office VPN","attempt":1,"error":"Error 800: ...","retryInSeconds":30}
-{"time":"2026-09-24T09:13:05.871+04:00","level":"info","event":"connected","connection":"Office VPN","outageSeconds":62}
+```text
+2026-09-24 09:12:03 WARNING connection_lost connection="Office VPN"
+2026-09-24 09:12:34 WARNING connect_failed connection="Office VPN" attempt=1 error="Error 800: ..." retryInSeconds=30
+2026-09-24 09:13:05 INFO connected connection="Office VPN" outageSeconds=62
 ```
 
 Events: `app_started`, `connected`, `disconnected` (manual or by the health check), `connection_lost`, `connect_failed`, `retries_suspended`, `health_check_failed`, `health_check_recovered`, `tunnel_unresponsive`, `health_check_inconclusive`.
 
 ```powershell
-Get-Content $env:LOCALAPPDATA\AutoVPNConnect\connection.jsonl | ConvertFrom-Json |
-  Where-Object event -eq connection_lost | Format-Table time, connection
+Select-String connection_lost $env:LOCALAPPDATA\AutoVPNConnect\connection.log
 ```
 
 ### Requirements
