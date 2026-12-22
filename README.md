@@ -19,7 +19,7 @@ AutoVPNConnect - is free software that can auto reconnect your VPN if it was dis
  - Recovers from the Windows error 633 ("port already in use"): the leftovers of previous dials are hung up and the dial is repeated. As the last resort the Remote Access Connection Manager service (`RasMan`) is restarted (the UAC prompt appears, no more than once in 10 minutes). The restart drops every VPN and dial-up connection of the machine, so it can be switched off with the `Fix stuck VPN port` option (on by default); the hang-up of the leftovers and the repeated dial stay.
  - Retries a failed reconnect on its own: after 30 s, then after a delay doubling up to 10 min, until the VPN is up (with `Restore lost connection` ticked). Retries never open the `rasphone` dialog: without saved credentials they pause until the VPN connects or the settings are saved. A manual disconnect stops them.
  - Shows why the last connection attempt failed, in the window under the settings.
- - Writes the connection history to a log in the standard JSON Lines format, see below.
+ - Can write the connection history to a plain text log (`Write logs`, off by default), see below.
  - Detects a VPN that reads as connected but carries no traffic (`Check that the VPN carries traffic`): a host behind the VPN is pinged every 30 s, and after three misses the VPN is reconnected if `Restore lost connection` is ticked, otherwise you are notified once. If the host still does not answer after one reconnect, the app stops reconnecting for it and says so; the check acts again once the host answers.
  - Shows tray notifications (`Show notifications`) when the VPN is lost, restored (with the outage duration) or fails to reconnect. They belong to the tray icon, so they need `Run in background`.
  - Runs as a background application with a tray icon. The colour of the icon shows the state: green - connected, red - disconnected, yellow - busy.
@@ -38,14 +38,14 @@ The password is protected with Windows DPAPI: it is tied to your Windows user ac
 
 ### Tray and system menu
 
- - Tray menu: Show/Hide, Connect/Force disconnect, Start with system, Restore lost connection, Connection log, Site, Check for updates, About, Exit. A double click on the tray icon shows or hides the window.
+ - Tray menu: Show/Hide, Connect/Force disconnect, Start with system, Restore lost connection, Write logs, Connection log, Site, Check for updates, About, Exit. A double click on the tray icon shows or hides the window.
  - The system menu of the window (click on the icon of the title) has the extra items: Always on top, Site, Check for updates, About.
  - The window snaps to the edges of the screen.
  - Only one instance of the app can run at the same time.
 
 ### Connection log
 
-Events are appended to `%LOCALAPPDATA%\AutoVPNConnect\connection.log` as plain text, one event per line. `Connection log` in the tray menu opens it. The file rotates at 1 MB into `connection.1.log`.
+Logging is off by default and is switched on with `Write logs` (in the window or in the tray menu). Events are then appended to `%LOCALAPPDATA%\AutoVPNConnect\connection.log` as plain text, one event per line. `Connection log` in the tray menu opens it. The file rotates at 1 MB into `connection.1.log`. Switching the option off deletes both files, and the folder if it is left empty.
 
 Every line has the local time, the level (`INFO`, `WARNING`, `ERROR`) and the event name; the `name=value` fields that follow depend on the event:
 

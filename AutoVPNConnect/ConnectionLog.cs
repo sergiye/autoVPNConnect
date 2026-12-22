@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace AutoVPNConnect {
@@ -16,6 +17,29 @@ namespace AutoVPNConnect {
     public static string FilePath { get; } = Path.Combine(
       Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
       "AutoVPNConnect", "connection.log");
+
+    private static string BackupPath => Path.ChangeExtension(FilePath, ".1.log");
+
+    public static bool Enabled { get; set; }
+
+    //turns logging off and removes what was written, with the folder if nothing else is left in it
+    public static void DisableAndDelete() {
+      lock (writeLock) {
+        Enabled = false;
+        try {
+          var folder = Path.GetDirectoryName(FilePath);
+          if (!Directory.Exists(folder))
+            return;
+          File.Delete(FilePath);
+          File.Delete(BackupPath);
+          if (!Directory.EnumerateFileSystemEntries(folder).Any())
+            Directory.Delete(folder);
+        }
+        catch {
+          //a locked file must not break the app
+        }
+      }
+    }
 
     public static void Info(string eventName, object fields = null) => Write("info", eventName, fields);
     public static void Warning(string eventName, object fields = null) => Write("warning", eventName, fields);
@@ -36,12 +60,13 @@ namespace AutoVPNConnect {
         var line = entry.AppendLine().ToString();
 
         lock (writeLock) {
+          if (!Enabled)
+            return;
           Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
           var file = new FileInfo(FilePath);
           if (file.Exists && file.Length > MaxBytes) {
-            var backup = Path.ChangeExtension(FilePath, ".1.log");
-            File.Delete(backup);
-            File.Move(FilePath, backup);
+            File.Delete(BackupPath);
+            File.Move(FilePath, BackupPath);
           }
           File.AppendAllText(FilePath, line, new UTF8Encoding(false));
         }

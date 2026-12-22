@@ -136,6 +136,11 @@ namespace AutoVPNConnect {
       set => settings.SetValue("FixStuckPort", value);
     }
 
+    public bool WriteLogs {
+      get => settings.GetValue("WriteLogs", false);
+      set => settings.SetValue("WriteLogs", value);
+    }
+
     //tray balloons for drops, restores and failures
     public bool NotificationsEnabled {
       get => settings.GetValue("NotificationsEnabled", true);

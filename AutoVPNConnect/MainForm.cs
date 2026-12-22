@@ -17,6 +17,7 @@ namespace AutoVPNConnect {
     private readonly NotifyIconAdv mNotifyIcon;
     private readonly ToolStripMenuItem menuItemAutoStart;
     private readonly ToolStripMenuItem menuItemReconnect;
+    private readonly ToolStripMenuItem menuItemWriteLogs;
     private readonly ToolStripMenuItem menuItemConnect;
     private readonly Icon greenIcon;
     private readonly Icon redIcon;
@@ -116,6 +117,7 @@ namespace AutoVPNConnect {
         cmbConnections.SelectedIndex = 0;
       }
       textBoxUsername.Text = mSettingsManager.UserName;
+      ConnectionLog.Enabled = mSettingsManager.WriteLogs;
       mConnectionManager = new ConnectionManager(ref mSettingsManager);
       mConnectionManager.OnStatusChanged += UpdateUI;
 
@@ -135,6 +137,7 @@ namespace AutoVPNConnect {
       menuItemAutoStart = new ToolStripMenuItem(cbxAutoStart.Text, null, (_, _) => { cbxAutoStart.Checked = !cbxAutoStart.Checked; });
       menuItemReconnect = new ToolStripMenuItem("Restore lost connection", null, menuReconnect_Click);
       menuItemConnect = new ToolStripMenuItem("Connect", null, btnToggle_Click);
+      menuItemWriteLogs = new ToolStripMenuItem(cbxWriteLogs.Text, null, (_, _) => { cbxWriteLogs.Checked = !cbxWriteLogs.Checked; });
       btnToggle.Click += btnToggle_Click;
       mNotifyIcon = new NotifyIconAdv {
         ContextMenuStrip = new ContextMenuStrip(),
@@ -148,6 +151,7 @@ namespace AutoVPNConnect {
           menuItemAutoStart,
           menuItemReconnect,
           new ToolStripSeparator(),
+          menuItemWriteLogs,
           new ToolStripMenuItem("Connection log", null, (_, _) => OpenConnectionLog()),
           new ToolStripMenuItem("Site", null, (_, _) => Updater.VisitAppSite()),
           new ToolStripMenuItem("Check for updates", null, (_, _) => Updater.CheckForUpdates(Updater.CheckUpdatesMode.AllMessages)),
@@ -163,6 +167,7 @@ namespace AutoVPNConnect {
       loadingSettings = true;
       cbxFixStuckPort.Checked = mSettingsManager.FixStuckPort;
       cbxNotifications.Checked = mSettingsManager.NotificationsEnabled;
+      cbxWriteLogs.Checked = menuItemWriteLogs.Checked = mSettingsManager.WriteLogs;
       cbxHealthCheck.Checked = mSettingsManager.HealthCheckEnabled;
       txtHealthHost.Text = mSettingsManager.HealthCheckHost;
       loadingSettings = false;
@@ -336,6 +341,16 @@ namespace AutoVPNConnect {
       mSettingsManager.NotificationsEnabled = cbxNotifications.Checked;
     }
 
+    private void cbxWriteLogs_CheckedChanged(object sender, EventArgs e) {
+      if (loadingSettings)
+        return;
+      mSettingsManager.WriteLogs = menuItemWriteLogs.Checked = cbxWriteLogs.Checked;
+      if (cbxWriteLogs.Checked)
+        ConnectionLog.Enabled = true;
+      else
+        ConnectionLog.DisableAndDelete();
+    }
+
     #region tunnel health check
 
     private void cbxHealthCheck_CheckedChanged(object sender, EventArgs e) {
@@ -402,7 +417,8 @@ namespace AutoVPNConnect {
 
     private static void OpenConnectionLog() {
       if (!File.Exists(ConnectionLog.FilePath)) {
-        MessageBox.Show("No connection events have been recorded yet.", Updater.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var message = ConnectionLog.Enabled ? "No connection events have been recorded yet." : "Turn on 'Write logs' to record connection events.";
+        MessageBox.Show(message,Updater.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return;
       }
       try {

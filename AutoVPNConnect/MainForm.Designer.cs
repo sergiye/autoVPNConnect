@@ -28,6 +28,7 @@
       this.cbxRunInBackground = new System.Windows.Forms.CheckBox();
       this.cbxFixStuckPort = new System.Windows.Forms.CheckBox();
       this.cbxNotifications = new System.Windows.Forms.CheckBox();
+      this.cbxWriteLogs = new System.Windows.Forms.CheckBox();
       this.cbxHealthCheck = new System.Windows.Forms.CheckBox();
       this.lblHealthHost = new System.Windows.Forms.Label();
       this.txtHealthHost = new System.Windows.Forms.TextBox();
@@ -92,10 +93,22 @@
       this.cbxNotifications.UseVisualStyleBackColor = true;
       this.cbxNotifications.CheckedChanged += new System.EventHandler(this.cbxNotifications_CheckedChanged);
       //
+      // cbxWriteLogs
+      //
+      this.cbxWriteLogs.AutoSize = true;
+      this.cbxWriteLogs.Location = new System.Drawing.Point(14, 247);
+      this.cbxWriteLogs.Margin = new System.Windows.Forms.Padding(2);
+      this.cbxWriteLogs.Name = "cbxWriteLogs";
+      this.cbxWriteLogs.Size = new System.Drawing.Size(76, 17);
+      this.cbxWriteLogs.TabIndex = 21;
+      this.cbxWriteLogs.Text = "Write logs";
+      this.cbxWriteLogs.UseVisualStyleBackColor = true;
+      this.cbxWriteLogs.CheckedChanged += new System.EventHandler(this.cbxWriteLogs_CheckedChanged);
+      //
       // cbxHealthCheck
       //
       this.cbxHealthCheck.AutoSize = true;
-      this.cbxHealthCheck.Location = new System.Drawing.Point(14, 247);
+      this.cbxHealthCheck.Location = new System.Drawing.Point(14, 268);
       this.cbxHealthCheck.Margin = new System.Windows.Forms.Padding(2);
       this.cbxHealthCheck.Name = "cbxHealthCheck";
       this.cbxHealthCheck.Size = new System.Drawing.Size(190, 17);
@@ -107,7 +120,7 @@
       // lblHealthHost
       //
       this.lblHealthHost.AutoSize = true;
-      this.lblHealthHost.Location = new System.Drawing.Point(29, 272);
+      this.lblHealthHost.Location = new System.Drawing.Point(29, 293);
       this.lblHealthHost.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
       this.lblHealthHost.Name = "lblHealthHost";
       this.lblHealthHost.Size = new System.Drawing.Size(51, 13);
@@ -116,7 +129,7 @@
       //
       // txtHealthHost
       //
-      this.txtHealthHost.Location = new System.Drawing.Point(90, 269);
+      this.txtHealthHost.Location = new System.Drawing.Point(90, 290);
       this.txtHealthHost.Margin = new System.Windows.Forms.Padding(2);
       this.txtHealthHost.Name = "txtHealthHost";
       this.txtHealthHost.Size = new System.Drawing.Size(131, 20);
@@ -125,7 +138,7 @@
       //
       // btnHealthTest
       //
-      this.btnHealthTest.Location = new System.Drawing.Point(227, 269);
+      this.btnHealthTest.Location = new System.Drawing.Point(227, 290);
       this.btnHealthTest.Margin = new System.Windows.Forms.Padding(2);
       this.btnHealthTest.Name = "btnHealthTest";
       this.btnHealthTest.Size = new System.Drawing.Size(70, 20);
@@ -137,7 +150,7 @@
       // lblHealthResult
       //
       this.lblHealthResult.AutoEllipsis = true;
-      this.lblHealthResult.Location = new System.Drawing.Point(11, 292);
+      this.lblHealthResult.Location = new System.Drawing.Point(11, 313);
       this.lblHealthResult.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
       this.lblHealthResult.Name = "lblHealthResult";
       this.lblHealthResult.Size = new System.Drawing.Size(286, 26);
@@ -147,7 +160,7 @@
       // lblLastError
       //
       this.lblLastError.AutoEllipsis = true;
-      this.lblLastError.Location = new System.Drawing.Point(11, 322);
+      this.lblLastError.Location = new System.Drawing.Point(11, 343);
       this.lblLastError.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
       this.lblLastError.Name = "lblLastError";
       this.lblLastError.Size = new System.Drawing.Size(286, 30);
@@ -273,7 +286,7 @@
       // 
       this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
       this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-      this.ClientSize = new System.Drawing.Size(308, 357);
+      this.ClientSize = new System.Drawing.Size(308, 378);
       this.Controls.Add(this.lblLastError);
       this.Controls.Add(this.btnLog);
       this.Controls.Add(this.lblHealthResult);
@@ -282,6 +295,7 @@
       this.Controls.Add(this.lblHealthHost);
       this.Controls.Add(this.cbxHealthCheck);
       this.Controls.Add(this.cbxNotifications);
+      this.Controls.Add(this.cbxWriteLogs);
       this.Controls.Add(this.cbxFixStuckPort);
       this.Controls.Add(this.cbxRunInBackground);
       this.Controls.Add(this.btnSaveSettings);
@@ -323,6 +337,7 @@
     private System.Windows.Forms.Button btnToggle;
     private System.Windows.Forms.CheckBox cbxFixStuckPort;
     private System.Windows.Forms.CheckBox cbxNotifications;
+    private System.Windows.Forms.CheckBox cbxWriteLogs;
     private System.Windows.Forms.CheckBox cbxHealthCheck;
     private System.Windows.Forms.Label lblHealthHost;
     private System.Windows.Forms.TextBox txtHealthHost;
